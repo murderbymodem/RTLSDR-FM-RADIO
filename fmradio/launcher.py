@@ -39,19 +39,25 @@ def _entry():
     return _share() / f"applications/{APP_ID}.desktop"
 
 
+def _picture():
+    return _share() / f"icons/hicolor/scalable/apps/{APP_ID}.svg"
+
+
 def repair():
-    """If the launcher starts a copy that has since been deleted, such as an older AppImage, point it here."""
+    """Keep an installed launcher current: its icon, and what it starts if that has since been deleted."""
     try:
         command = re.search(r'^Exec="([^"]*)"', _entry().read_text(encoding="utf-8"), re.M)
         if command and not Path(command[1].replace("%%", "%")).exists():
             install()
+        elif command and _picture().read_bytes() != ICON.read_bytes():
+            _picture().write_bytes(ICON.read_bytes())
     except OSError:
         pass  # not installed, or not ours to change
 
 
 def install():
     """Write the launcher and icon for this user, and return the launcher's path."""
-    picture = _share() / f"icons/hicolor/scalable/apps/{APP_ID}.svg"
+    picture = _picture()
     entry = _entry()
     for path in (picture, entry):
         path.parent.mkdir(parents=True, exist_ok=True)

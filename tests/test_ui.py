@@ -14,14 +14,16 @@ from fmradio.audio import RATE
 from fmradio.config import Config
 from fmradio.rds import RdsInfo
 from fmradio.record import History
+from fmradio.scope import WIDTH, Scope
 from fmradio.shazam import Heard
 from fmradio.songs import Song
+from fmradio.themes import theme_for
 from fmradio.ui import Settings, Window
 
 
 class StubRadio:
     def __init__(self, config, on_event):
-        self.emit, self.calls, self.history = on_event, [], History()
+        self.emit, self.calls, self.history, self.scope = on_event, [], History(), Scope()
 
     def play(self, seconds):
         for _ in range(seconds):
@@ -257,14 +259,13 @@ def test_song_text_always_fits(window, size, song):
     title = next(font for line, font, _ in placed if line is window.title)
     if song.title == "Halo":
         assert title.pixelSize() == round(38 * window._scale)
-    assert window.playing.geometry().bottom() < window.frequency.geometry().top()
 
 
 def test_everything_scales_to_a_1080p_window(window):
     window.resize(1920, 1080)
     QTest.qWait(20)
     assert window._scale == 1.83 and window.size().toTuple() == (1920, 1080)
-    assert window.art.width() > 480
+    assert window.art.width() > 290
     QTest.mouseClick(window.dial, Qt.MouseButton.LeftButton, pos=QPoint(window.dial.width() // 2, 50))
     assert abs(window.config.frequency - 97_900_000) < 200_000
 
@@ -306,15 +307,6 @@ def test_window_size_is_remembered(window):
     assert again.size().toTuple() == (1400, 900)
     again.close()
 
-
-@pytest.mark.parametrize("scale", [1.0, 1.35, 1.9])
-def test_scaled_stylesheet_is_intact(scale):
-    from fmradio.ui import STYLE, style_at
-
-    def shape(css):
-        return re.sub(r"\d+px", "Npx", css)
-
-    assert shape(style_at(scale)) == shape(STYLE)
 
 
 @pytest.mark.parametrize("size", [(970, 640), (1920, 1080)])
@@ -434,39 +426,6 @@ def test_closing_the_window_saves_the_song_in_progress(window, tmp_path):
     assert saved(tmp_path) == ["partial/98.1 FM/B - A (partial).mp3"]
 
 
-def test_title_bar_replaces_the_desktops_frame(window):
-    assert window.windowFlags() & Qt.WindowType.FramelessWindowHint
-    bar = window.titlebar
-    QTest.mouseClick(bar.maximise, Qt.MouseButton.LeftButton)
-    assert window.isMaximized() and bar.maximise.toolTip() == "Restore"
-    grips = window.centralWidget()._grips
-    assert not any(grip.isVisible() for grip in grips)
-    QTest.mouseDClick(window.centralWidget(), Qt.MouseButton.LeftButton, pos=bar.geometry().center())
-    assert not window.isMaximized() and bar.maximise.toolTip() == "Maximise"
-    assert all(grip.isVisible() for grip in grips)
-    QTest.mouseClick(bar.minimise, Qt.MouseButton.LeftButton)
-    assert window.isMinimized()
-    window.showNormal()
-    QTest.mouseClick(bar.close_key, Qt.MouseButton.LeftButton)
-    assert not window.isVisible()
-
-
-def test_dragging_metal_moves_and_edges_resize(window, monkeypatch):
-    asked = []
-    handle = SimpleNamespace(startSystemMove=lambda: asked.append("move"), startSystemResize=asked.append)
-    monkeypatch.setattr(type(window), "windowHandle", lambda self: handle)
-    body = window.centralWidget()
-    start = window.titlebar.geometry().center()
-    QTest.mousePress(body, Qt.MouseButton.LeftButton, pos=start)
-    QTest.mouseMove(body, start + QPoint(2, 0))
-    assert asked == []  # a slightly shaky click is not a drag
-    QTest.mouseMove(body, start + QPoint(40, 0))
-    QTest.mouseRelease(body, Qt.MouseButton.LeftButton, pos=start)
-    assert asked == ["move"]
-    corner = body.childAt(window.width() - 2, window.height() - 2)
-    QTest.mousePress(corner, Qt.MouseButton.LeftButton)
-    assert asked[1] == Qt.Edge.RightEdge | Qt.Edge.BottomEdge
-
 
 def test_launcher(tmp_path, monkeypatch):
     from fmradio import launcher
@@ -501,18 +460,6 @@ def test_text_keeps_clear_of_the_lamps(window):
     for _line, _font, rect in placed:
         assert rect.top() >= lamps.height() or rect.right() <= lamps.left() - window.playing.x()
 
-
-def test_only_the_analyser_is_redrawn_as_it_moves(window, monkeypatch):
-    painted = []
-    monkeypatch.setattr(type(window.centralWidget()), "paintEvent", lambda self, event: painted.append(1))
-    QTest.qWait(50)
-    painted.clear()
-    noise = np.random.default_rng(0).normal(0, 0.2, (RATE, 2)).astype(np.float32)
-    end = time.monotonic() + 0.4
-    while time.monotonic() < end:
-        QTest.qWait(20)
-        window.radio.history.append(noise)
-    assert window.spectrum.bars.any() and painted == []
 
 
 def test_launcher_follows_the_appimage(tmp_path, monkeypatch):
@@ -549,7 +496,7 @@ def test_settings_adds_the_launcher(window, tmp_path, monkeypatch):
 def test_settings_opens_with_all_its_text_and_fits_a_1080p_screen(window):
     window.resize(1920, 1080)
     QTest.qWait(20)
-    dialog = Settings(window, window.config, [0.0, 29.7], window._scale)
+    dialog = Settings(window, window.config, [0.0, 29.7])
     dialog.show()
     QTest.qWait(50)
     for label in dialog.findChildren(QLabel):
@@ -580,3 +527,117 @@ def test_a_song_cut_off_by_retuning_is_filed_under_the_station_it_came_from(wind
     window.radio.emit("tuned", 94_900_000)
     wait(lambda: saved(tmp_path) == ["partial/98.1 WAAA/B - A (partial).mp3"])
     wait(lambda: window.text.text() == "Saved in partial: B - A (partial).mp3")
+
+
+
+
+def test_station_list_tunes_and_learns_names(window):
+    window.radio.emit("stations", [88_500_000, 94_900_000, 98_100_000])
+    window.toggle_preset()
+    assert list(window._chips) == ["98100000", "88500000", "94900000"]  # presets first
+    QTest.mouseClick(window._chips["94900000"], Qt.MouseButton.LeftButton)
+    assert window.config.frequency == 94_900_000 and window._chips["94900000"].isChecked()
+    window.radio.emit("rds", RdsInfo(pi=0x7A31, name="NEON", text="Neon"))
+    window._names, window._info = {"NEON"}, RdsInfo(name="NEON")
+    window._on_name_steady()
+    assert window._chips["94900000"].text() == "94.9   NEON"
+
+
+def test_clicking_a_signal_tunes_to_it(window):
+    view, scope = window.scope_view, window.radio.scope
+    centre = 98_100_000 - 280_000
+    noise = np.random.default_rng(0).integers(120, 136, 65_536, np.uint8).tobytes()
+    scope.observe(centre, noise)
+    scope.observe(centre, noise)
+    view.advance()
+    x = round((97_700_000 - centre) / WIDTH * view.width() + view.width() / 2)
+    QTest.mouseClick(view, Qt.MouseButton.LeftButton, pos=QPoint(x, 20))
+    assert window.config.frequency == 97_700_000
+
+
+
+def test_window_follows_the_desktops_colours(window, tmp_path):
+    settings = tmp_path / "kdeglobals"
+    settings.write_text("[Colors:Window]\nBackgroundNormal=239,240,241\n")
+    window._redress()
+    assert window.theme.window == "#eff0f1"
+    settings.write_text("[Colors:Window]\nBackgroundNormal=32,35,38\n[Colors:Selection]\nBackgroundNormal=#e93d58\n")
+    wait(lambda: window.theme.window == "#202326")
+    assert window.theme.accent == "#e93d58"
+
+
+def test_changing_colours_keeps_everything_going(window):
+    window.radio.emit("rds", RdsInfo(pi=0x54A8, name="ROCK 98", pty=5))
+    window.radio.emit("status", SimpleNamespace(quality=22, stereo=True, rds=True))
+    window._song = Song("Halo", "Beyoncé", "I Am")
+    window._refresh()
+    window.toggle_record()
+    window.toggle_preset()
+    window.volume.setValue(35)
+    window.toggle_mute()
+    asked = len(window.radio.calls)
+    for colour in ("dark", "light", "desktop"):
+        window.config.colour = colour
+        window._redress()
+        QTest.qWait(20)
+        assert window.theme == theme_for(Config(colour=colour)) and window.theme.dark == (colour == "dark")
+        assert (window.title.text(), window.artist.text(), window.album.text()) == ("Halo", "Beyoncé", "I Am")
+        assert window.stereo_lamp.lit and window.rds_lamp.lit and window.rec_lamp.isVisible()
+        assert window.record_button.isChecked() and window.recorder.enabled and window.volume.value() == 35
+        assert "Unmute" in window.mute_button.toolTip() and window.frequency.text() == "98.1"
+        assert window._chips["98100000"].isChecked()
+        assert window.focusWidget() is window.centralWidget()
+    assert window.radio.calls[asked:] == []  # the radio itself never noticed
+
+
+def test_picking_colours_in_settings_applies_them_and_returns_there(window):
+    seen = []
+
+    def use():
+        dialog = QApplication.activeModalWidget()
+        if dialog is None:
+            return
+        seen.append((window.theme.dark, dialog.colour.currentData()))
+        if len(seen) == 1:
+            dialog.colour.setCurrentIndex(dialog.colour.findData("dark"))
+            dialog.colour.activated.emit(dialog.colour.currentIndex())
+        else:
+            dialog.reject()
+
+    timer = QTimer(interval=100)
+    timer.timeout.connect(use)
+    timer.start()
+    window.open_settings()
+    timer.stop()
+    assert seen == [(False, "desktop"), (True, "dark")] and Config.load().colour == "dark"
+    assert window.focusWidget() is window.centralWidget()  # number keys pick presets, not digits
+
+
+def test_settings_from_the_prototype_still_load(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    (tmp_path / "fmradio").mkdir()
+    (tmp_path / "fmradio/config.json").write_text('{"look": "retro", "colour": "blue", "frequency": 94900000}')
+    config = Config.load()
+    assert config.frequency == 94_900_000 and theme_for(config) == theme_for(Config())
+
+
+def test_scanning_does_not_leave_the_keyboard_on_the_power_button(window):
+    window.scan_button.setFocus()
+    window.scan()
+    assert window.focusWidget() is window.centralWidget()
+
+
+def test_an_installed_launcher_gets_the_new_icon(tmp_path, monkeypatch):
+    from fmradio import launcher
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    launcher.repair()
+    assert not list(tmp_path.iterdir())  # nothing installed: leave it that way
+    monkeypatch.setattr("sys.argv", [str(tmp_path / "fmradio")])
+    (tmp_path / "fmradio").touch()
+    entry = launcher.install()
+    before = entry.read_text()
+    picture = tmp_path / "icons/hicolor/scalable/apps/fmradio.svg"
+    picture.write_text("old")
+    launcher.repair()
+    assert picture.read_bytes() == launcher.ICON.read_bytes() and entry.read_text() == before

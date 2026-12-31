@@ -54,20 +54,6 @@ class History:
             at += len(block)
         return np.concatenate(wanted) if wanted else np.zeros((0, 2), "<i2")
 
-    def before(self, delay, count):
-        """The `count` samples that came `delay` samples ago, as floats, or None. Quick: reads only the end."""
-        blocks, held = [], 0
-        with self._lock:
-            for block in reversed(self._blocks):
-                blocks.append(block)
-                held += len(block)
-                if held >= delay + count:
-                    break
-            else:
-                return None
-        first = held - delay - count
-        return np.concatenate(blocks[::-1])[first : first + count].astype(np.float32) / 32767
-
     def latest(self, seconds):
         """(position, float samples) for the last few seconds, or None if there aren't that many."""
         end, count = self.position, round(seconds * RATE)

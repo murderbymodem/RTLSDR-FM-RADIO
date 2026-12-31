@@ -44,6 +44,7 @@ class Config:
     gain: float | None = None  # dB; None is automatic
     shazam: bool = False  # identify by sound when the station sends no song
     recordings: str = ""  # folder or URL; empty means "FM Radio" in the user's music folder
+    colour: str = "desktop"  # or "light", "dark"
     window: str = ""  # size and position, as Qt saves it
     presets: dict[str, str] = field(default_factory=dict)  # "98100000" -> name
     stations: list[int] = field(default_factory=list)  # from the last scan

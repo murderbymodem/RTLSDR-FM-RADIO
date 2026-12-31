@@ -19,7 +19,7 @@ fmradio = "fmradio.__main__:main"
 
 [tool.setuptools]
 packages = ["fmradio"]
-package-data = { fmradio = ["icon.svg"] }
+package-data = { fmradio = ["*.svg"] }
 
 [tool.setuptools.dynamic]
 version = { attr = "fmradio.__version__" }

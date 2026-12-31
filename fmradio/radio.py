@@ -20,6 +20,7 @@ from .dsp import IQ_RATE, Channelizer, Discriminator, FmReceiver, signal_quality
 from .rds import RdsDecoder, RdsDemodulator
 from .record import History
 from .rtlsdr import DeviceError, RtlSdr
+from .scope import Scope
 
 CHUNK = 65_536  # bytes, 29 ms
 # Listen away from the tuned centre, where the dongle has a small spur.
@@ -60,6 +61,7 @@ class Radio:
         self._stopping = False
         self._player = None
         self._thread = None
+        self.scope = Scope()
         self.history = History()  # of the current station; replaced on every retune
 
     # --- requests, from the UI thread ---
@@ -235,6 +237,8 @@ class Radio:
 
     def _receive(self):
         chunk = self._fresh_chunk()
+        if chunk:
+            self.scope.observe(self._frequency - LISTEN_OFFSET, chunk)
         output = self._receiver.process(chunk) if chunk else None
         if output is None:
             return
@@ -268,6 +272,7 @@ class Radio:
         raw = b"".join(filter(None, (self._fresh_chunk() for _ in range(2))))
         found = {}
         if raw:
+            self.scope.survey(centre, raw)
             iq = to_complex(raw)
             iq = iq[: len(iq) - len(iq) % 5]
             for hz in channels:

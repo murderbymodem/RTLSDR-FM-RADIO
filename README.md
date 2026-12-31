@@ -4,14 +4,15 @@ A desktop FM radio for [RTL-SDR](https://www.rtl-sdr.com/) dongles, made for lis
 It shows what's playing, with album art, and can record songs as tagged MP3s. It's built for the
 RTL-SDR Blog V4 on KDE Plasma, and should work with other RTL-SDR dongles and Linux desktops.
 
-![FM Radio playing a song, with album art, a spectrum analyser and presets](docs/playing.png)
+![FM Radio playing a song, with album art, the signals around the station and the whole band](docs/playing.png)
 
 - Stereo FM, with station names, genres and text from RDS
 - Artist, title, album and cover art for the current song
 - Song recording to MP3, starting from the beginning of the song even if you press record late
 - Station scan, seek and ten presets
 - Optional song recognition by sound, using Shazam
-- A display that scales up with the window
+- A live spectrum and waterfall, and a view of the whole FM band
+- Plasma's own colours, icons and title bar, light or dark
 
 ## Install
 
@@ -45,8 +46,11 @@ Debian 12, Fedora 35 or anything more recent. It includes its own dongle driver.
 | R | Start or stop recording songs |
 | Ctrl + Q | Quit |
 
-Click or drag on the dial to tune. After a scan, small marks on it show the stations found, and
-triangles show your presets. Drag any bare metal to move the window.
+Click a signal in the spectrum to tune to it, or click or drag along the band at the bottom. You can
+also scroll over the frequency. A scan fills in the band and lists the stations it finds.
+
+The colours follow your Plasma colour scheme. To always use Breeze Light or Breeze Dark, choose it in
+Settings.
 
 To look around without a dongle, start it with `--demo` for four simulated stations.
 
@@ -55,7 +59,7 @@ To look around without a dongle, start it with `--demo` for four simulated stati
 ## How it works
 
 ```
-dongle ── radio signal ──► FM receiver ──► stereo audio ──► speakers, analyser, recorder
+dongle ── radio signal ──► FM receiver ──► stereo audio ──► speakers, recorder
                                │
                                └──► RDS data ──► station and song text ──► Deezer ──► cover art
 ```

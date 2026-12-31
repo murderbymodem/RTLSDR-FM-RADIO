@@ -10,6 +10,7 @@ from . import __version__
 from .config import Config
 from .radio import Radio
 from .launcher import APP_ID, install, repair
+from .themes import theme_for
 from .ui import Window, dress
 
 
@@ -28,13 +29,14 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("FM Radio")
     app.setDesktopFileName(APP_ID)
-    dress(app)
+    config = Config.load()
+    dress(app, theme_for(config))
     make_radio = Radio
     if "--demo" in sys.argv:  # try the app without a dongle
         from .sim import SimulatedDongle
 
         make_radio = functools.partial(Radio, open_device=SimulatedDongle)
-    window = Window(Config.load(), make_radio)
+    window = Window(config, make_radio)
     window.show()
     return app.exec()
 
