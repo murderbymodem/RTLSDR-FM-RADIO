@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fmradio"
+dynamic = ["version"]
+description = "FM radio for RTL-SDR dongles, with song titles and album art"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "PySide6-Essentials>=6.6", "shazamio>=0.9", "lameenc>=1.7"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.gui-scripts]
+fmradio = "fmradio.__main__:main"
+
+[tool.setuptools]
+packages = ["fmradio"]
+package-data = { fmradio = ["icon.svg"] }
+
+[tool.setuptools.dynamic]
+version = { attr = "fmradio.__version__" }
