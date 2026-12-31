@@ -1,5 +1,6 @@
 import re
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -512,3 +513,58 @@ def test_only_the_analyser_is_redrawn_as_it_moves(window, monkeypatch):
         QTest.qWait(20)
         window.radio.history.append(noise)
     assert window.spectrum.bars.any() and painted == []
+
+
+def test_launcher_follows_the_appimage(tmp_path, monkeypatch):
+    from fmradio import launcher
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    monkeypatch.setenv("APPDIR", str(Path(launcher.__file__).parents[1]))
+    old, new = tmp_path / "old.AppImage", tmp_path / "new.AppImage"
+    old.touch()
+    monkeypatch.setenv("APPIMAGE", str(old))
+    launcher.repair()
+    entry = tmp_path / "share/applications/fmradio.desktop"
+    assert not entry.exists()  # only ever added on request
+    launcher.install()
+    monkeypatch.setenv("APPIMAGE", str(new))
+    launcher.repair()
+    assert f'Exec="{old}"' in entry.read_text()  # both copies exist: leave it alone
+    old.unlink()
+    launcher.repair()
+    assert f'Exec="{new}"' in entry.read_text()
+    monkeypatch.setenv("APPDIR", "/tmp/.mount_other")  # started from some other program's AppImage
+    launcher.install()
+    assert "AppImage" not in entry.read_text()
+
+
+def test_settings_adds_the_launcher(window, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    dialog = Settings(window, window.config, [])
+    dialog._menu_button.click()
+    assert dialog._menu_button.text() == "Added"
+    assert (tmp_path / "share/applications/fmradio.desktop").exists()
+
+
+def test_settings_opens_with_all_its_text_and_fits_a_1080p_screen(window):
+    window.resize(1920, 1080)
+    QTest.qWait(20)
+    dialog = Settings(window, window.config, [0.0, 29.7], window._scale)
+    dialog.show()
+    QTest.qWait(50)
+    for label in dialog.findChildren(QLabel):
+        if label.isVisible() and label.wordWrap():
+            assert label.height() >= label.heightForWidth(label.width()), label.text()
+    assert dialog.height() < 1000
+    dialog.close()
+
+
+def test_station_name_is_shown_once(window):
+    window._name_timer.setInterval(10)
+    window.radio.emit("tuned", 98_100_000)
+    window.radio.emit("rds", RdsInfo(pi=0xC201, name="SKY FM", pty=9))
+    wait(lambda: window.title.text() == "SKY FM")
+    assert window.station.text() == "Top 40"
+    window._song = Song("Halo", "Beyoncé")
+    window._refresh()
+    assert window.station.text() == "SKY FM  ·  Top 40"

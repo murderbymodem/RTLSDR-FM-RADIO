@@ -1,21 +1,39 @@
 # FM Radio
 
-A desktop FM radio for RTL-SDR dongles, including the RTL-SDR Blog V4. It shows the
-station's name and the current song, with album art.
+A desktop FM radio for [RTL-SDR](https://www.rtl-sdr.com/) dongles, made for listening to music.
+It shows what's playing, with album art, and can record songs as tagged MP3s. It's built for the
+RTL-SDR Blog V4 on KDE Plasma, and should work with other RTL-SDR dongles and Linux desktops.
 
-## Run it
+![FM Radio playing a song, with album art, a spectrum analyser and presets](docs/playing.png)
 
-You need Python 3.10 or newer and librtlsdr. If `rtl_fm` works, you already have librtlsdr.
+- Stereo FM, with station names, genres and text from RDS
+- Artist, title, album and cover art for the current song
+- Song recording to MP3, starting from the beginning of the song even if you press record late
+- Station scan, seek and ten presets
+- Optional song recognition by sound, using Shazam
+- A window that scales up to fill a second monitor
 
-    python3 -m venv .venv
-    .venv/bin/pip install .
-    .venv/bin/fmradio
+## Install
 
-To try it without a dongle, on four made-up stations, run `.venv/bin/fmradio --demo`.
+1. Download the AppImage from the [latest release](https://github.com/murderbymodem/RTLSDR-FM-RADIO/releases/latest).
+2. Make it executable: in Dolphin, right-click it, choose Properties, then Permissions, and allow
+   executing it as a program.
+3. Plug in your dongle and double-click the AppImage.
 
-Close `rtl_fm` and SDR++ first: only one program can use the dongle at a time.
+To put it in your application menu, open **Settings** and press **Add to application menu**. This
+also gives the window its icon on Wayland.
 
-## Keys
+The AppImage is for 64-bit Intel and AMD computers with glibc 2.34 or newer, such as Ubuntu 22.04,
+Debian 12, Fedora 35 or anything more recent. It includes its own dongle driver.
+
+### If the dongle isn't found
+
+- **Close other radio programs.** Only one, such as SDR++ or `rtl_fm`, can use the dongle at a time.
+- **"This user isn't allowed to open it"** means Linux needs a rule that gives you access. Your
+  distribution's `rtl-sdr` package normally includes one. Install it, then replug the dongle.
+- **"The dongle stopped responding"**: try another USB port, without a hub or extension cable.
+
+## Using it
 
 | Key | Action |
 |---|---|
@@ -26,47 +44,79 @@ Close `rtl_fm` and SDR++ first: only one program can use the dongle at a time.
 | 1 to 9, 0 | Presets |
 | M | Mute |
 | R | Start or stop recording songs |
+| Ctrl + Q | Quit |
 
-## Where song information comes from
+Click or drag on the dial to tune. After a scan, small marks on it show the stations found, and
+triangles show your presets. Drag any bare metal to move the window.
 
-Many stations send text (RDS) alongside the audio. The app reads the artist and title from
-it, then searches Deezer to confirm the song and fetch the cover. That sends the artist and
-title to Deezer. Stations that send no song text show only their name or frequency.
+To look around without a dongle, start it with `--demo` for four simulated stations.
 
-### Shazam (optional)
+![A station that isn't sending song information](docs/station.png)
 
-For those stations, the app can identify songs by sound. It's off until you turn it on in
-Settings.
+## How it works
 
-It listens only when the station isn't naming songs itself, about once a minute, and sends
-Shazam a fingerprint of the audio. Shazam has no public API, so this uses the unofficial
-shazamio package and may stop working.
+```
+dongle ── radio signal ──► FM receiver ──► stereo audio ──► speakers, analyser, recorder
+                               │
+                               └──► RDS data ──► station and song text ──► Deezer ──► cover art
+```
 
-## Application menu and icon
+**Reception.** The dongle sends about 1.1 million samples a second of raw radio signal. The app
+picks out one station, demodulates it and separates left and right, all in Python with NumPy. It
+tunes slightly to one side of the station, to avoid the noise these dongles have at their centre.
 
-    .venv/bin/fmradio --install-launcher
+**Station and song names.** Most stations send a slow data signal, RDS, alongside the music. It
+carries the station's name and genre, and often the artist and title.
 
-adds FM Radio to your application menu, with its icon. On Wayland this is also what gives the
-window its icon in the taskbar. It writes `applications/fmradio.desktop` and an icon under
-`~/.local/share`. Run it again if you move or replace the folder the radio is installed in.
+**Song details.** RDS has no pictures, and its text mixes songs with slogans and adverts. The app
+searches Deezer for what the text says. If it matches a real song, you see the proper title,
+album and cover.
+
+**Shazam.** Some stations never name their songs. If you turn on Shazam in Settings, the app
+identifies those by sound, about once a minute. It's off by default. Shazam has no public API, so
+this relies on the unofficial [shazamio](https://github.com/shazamio/ShazamIO) and may stop working.
+
+### What it sends
+
+- **Deezer:** the artist and title from the station's text, and requests for cover images.
+- **Shazam, only if turned on:** a fingerprint of a few seconds of the broadcast. Its covers come
+  from Apple's servers.
 
 ## Recording songs
 
-Press the red button and every song the app identifies is saved as an MP3 with its title,
-artist, album and cover, in `Music/FM Radio` (change this in Settings). The radio remembers
-the last ten minutes, so pressing it partway through a song still saves it from the start.
+Press the red button, and each song the app identifies is saved as an MP3 with its title, artist,
+album and cover. The last ten minutes are always in memory, so pressing it partway through a song
+still saves it from the start.
 
-- The folder can be a network share: browse to it as you would in Dolphin, or paste its address
-  (`smb://server/share/folder`) into Settings. This needs KDE's `kio-fuse` package. If the share
-  can't be reached when a song ends, the song is saved in `Music/FM Radio` instead.
-- Songs go in the main folder only when complete. Files in the `partial` subfolder are missing some of the song: you tuned in after it began, or
-  retuned or stopped recording before it ended.
-- With RDS, songs are cut where the station changes its text, with a few seconds to spare
-  either side, so expect some talk or the edge of the next song. Shazam finds the start exactly.
+- Recordings go to `FM Radio` in your music folder. You can change this in Settings.
+- Complete songs go in that folder. Songs you tuned in to late, or left early, go in its `partial`
+  subfolder.
+- Stations announce songs a few seconds early or late, so a recording may include some talk or the
+  edge of the next song. With Shazam, the start is much more precise.
+- The folder can be a network share. Browse to it, or paste its address from Dolphin, such as
+  `smb://server/music`. This needs KDE's `kio-fuse` package. If the share can't be reached, songs
+  are saved in your music folder instead.
 
 Recording broadcasts for yourself is allowed in many countries, but sharing them generally isn't.
 
-## Tests
+![The settings window](docs/settings.png)
 
-    .venv/bin/pip install '.[test]'
-    .venv/bin/python -m pytest
+## Run from source
+
+You need Python 3.10 or newer and `librtlsdr`, which comes with `rtl_fm`.
+
+```bash
+git clone https://github.com/murderbymodem/RTLSDR-FM-RADIO.git
+cd RTLSDR-FM-RADIO
+python3 -m venv .venv
+.venv/bin/pip install -e '.[test]'
+.venv/bin/fmradio
+```
+
+Run the tests with `.venv/bin/python -m pytest`. They use a simulated dongle, so you don't need a
+real one. `packaging/build-appimage.sh` builds the AppImage into `dist`.
+
+## Licence
+
+FM Radio is under the [MIT licence](LICENSE). The AppImage also contains software under other
+licences, including librtlsdr (GPL) and Qt (LGPL): see [THIRD-PARTY.md](packaging/THIRD-PARTY.md).

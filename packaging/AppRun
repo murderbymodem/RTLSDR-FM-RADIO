@@ -1,0 +1,20 @@
+#!/bin/sh
+# Starts FM Radio with the Python, Qt and dongle driver inside this AppImage.
+here="$(dirname "$(readlink -f "$0")")"
+export APPDIR="$here"
+export FMRADIO_LIBRTLSDR="${FMRADIO_LIBRTLSDR:-$here/usr/lib/librtlsdr.so.2}"
+# The desktop's own Qt plugins don't fit the Qt in here.
+unset QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH
+
+# Distributions keep their certificates in different places.
+if [ -z "$SSL_CERT_FILE" ]; then
+    for file in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt \
+        /etc/ssl/ca-bundle.pem /etc/ssl/cert.pem "$here/usr/share/cacert.pem"; do
+        if [ -r "$file" ]; then
+            export SSL_CERT_FILE="$file"
+            break
+        fi
+    done
+fi
+
+exec "$here/usr/python/bin/python3" -I -m fmradio "$@"

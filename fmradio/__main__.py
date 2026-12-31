@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication
 from . import __version__
 from .config import Config
 from .radio import Radio
-from .launcher import APP_ID, install
+from .launcher import APP_ID, install, repair
 from .ui import Window, dress
 
 
@@ -18,6 +18,7 @@ def main():
     if "--install-launcher" in sys.argv:
         print(f"Added FM Radio to your application menu: {install()}")
         return 0
+    repair()
     signal.signal(signal.SIGINT, signal.SIG_DFL)
     # Desktops complain about apps without an installed launcher; it affects nothing here.
     QLoggingCategory.setFilterRules("qt.qpa.services.warning=false")

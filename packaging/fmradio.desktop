@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=FM Radio
+GenericName=Radio
+Comment=Listen to FM radio with an RTL-SDR dongle
+Exec=fmradio
+Icon=fmradio
+Categories=AudioVideo;Audio;Tuner;
+StartupWMClass=fmradio
+Terminal=false

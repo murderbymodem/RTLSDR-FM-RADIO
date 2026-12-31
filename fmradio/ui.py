@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 from . import __version__, places, shazam, songs
 from .audio import RATE as AUDIO_RATE
 from .config import REGIONS
+from . import launcher
 from .launcher import ICON
 from .record import PARTIAL, Recorder, write_mp3
 from .rds import PTY_RBDS, PTY_RDS, RdsInfo, call_sign, call_sign_is_certain
@@ -896,9 +897,16 @@ class Settings(OwnFrame, QDialog):
         change = QPushButton("Browse")
         change.setAutoDefault(False)
         change.clicked.connect(self._choose_folder)
-        form.addRow("Recordings", self._folder_box)
+        self._folder_box.setMinimumWidth(round(280 * scale))
+        place = QHBoxLayout()
+        place.addWidget(self._folder_box, 1)
+        place.addWidget(change)
+        form.addRow("Recordings", place)
         form.addRow("", self._folder_state)
-        form.addRow("", change)
+        self._menu_button = QPushButton("Add to application menu")
+        self._menu_button.setAutoDefault(False)
+        self._menu_button.clicked.connect(self._add_to_menu)
+        form.addRow("Desktop", self._menu_button)
         hint = QLabel("If a strong local station spills over others, lower the gain.")
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.reject)
@@ -919,6 +927,14 @@ class Settings(OwnFrame, QDialog):
         whole.addWidget(body)
         self.take_over_frame(body, titlebar)
         self._refresh()
+
+    def _add_to_menu(self):
+        try:
+            launcher.install()
+            self._menu_button.setText("Added")
+            self._menu_button.setEnabled(False)
+        except OSError as error:
+            self._menu_button.setText(f"Couldn't add it: {error.strerror}")
 
     def _choose_folder(self):
         if "://" in self.folder:
@@ -947,6 +963,10 @@ class Settings(OwnFrame, QDialog):
     def _on_checked(self, folder, problem):
         if folder == self.folder:
             self._show_folder_state(f"Can't save here: {problem}." if problem else "Recordings will be saved here.")
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._make_room()
 
     def _make_room(self):
         """Fit the wrapped text, which adjustSize() underestimates."""
@@ -1554,11 +1574,12 @@ class Window(OwnFrame, QMainWindow):
         info = self._info
         genres = PTY_RBDS if REGIONS[self.config.region].rbds else PTY_RDS
         name = self._station_name()
-        display = self._name if self._name.replace(" ", "")[:4] != name[:4] else ""
+        display = self._name if self._name.replace(" ", "")[:4] != name.replace(" ", "")[:4] else ""
         station = "  ·  ".join(filter(None, (name, display, genres[info.pty])))
         if self._song:
             self._show_words(station, self._song.title, self._song.artist, self._song.album)
         else:
+            station = "  ·  ".join(filter(None, (display, genres[info.pty])))  # the name is the title
             self._show_words(station, name or f"{mhz(self.config.frequency)} FM")
         self._refresh_message()
 
