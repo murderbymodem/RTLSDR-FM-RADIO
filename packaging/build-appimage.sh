@@ -33,6 +33,7 @@ tar xzf python.tar.gz && mv python "$app/usr/python"
 py="$app/usr/python/bin/python3"
 "$py" -m pip install -q --no-compile --disable-pip-version-check --only-binary=:all: \
     -r "$root/packaging/requirements.txt"
+rm -rf "$root/build/lib"  # or files deleted since the last build would be packed again
 "$py" -m pip install -q --no-compile --disable-pip-version-check --no-deps "$root"
 
 echo "Dongle driver"

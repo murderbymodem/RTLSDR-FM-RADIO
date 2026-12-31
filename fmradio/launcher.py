@@ -9,6 +9,8 @@ import re
 import sys
 from pathlib import Path
 
+from . import __version__
+
 APP_ID = "fmradio"
 ICON = Path(__file__).with_name("icon.svg")
 
@@ -40,17 +42,25 @@ def _entry():
 
 
 def _picture():
-    return _share() / f"icons/hicolor/scalable/apps/{APP_ID}.svg"
+    # Not simply "fmradio", as it was once: Plasma remembers pictures by name, and would go on showing the old one.
+    return _share() / "icons/hicolor/scalable/apps/fmradio-antenna.svg"
+
+
+def _age(version):
+    """Something to compare versions by. A beta, such as 0.12.0b3, comes before its release."""
+    parts = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:b(\d+))?", version)
+    return tuple(int(p) if p else 1_000_000 for p in parts.groups()) if parts else (0,)
 
 
 def repair():
-    """Keep an installed launcher current: its icon, and what it starts if that has since been deleted."""
+    """Point an installed launcher here if it starts an older AppImage than this, or something since deleted."""
     try:
-        command = re.search(r'^Exec="([^"]*)"', _entry().read_text(encoding="utf-8"), re.M)
-        if command and not Path(command[1].replace("%%", "%")).exists():
+        entry = _entry().read_text(encoding="utf-8")
+        command = re.search(r'^Exec="([^"]*)"', entry, re.M)
+        version = re.search(r"^X-FMRadio-Version=(.*)$", entry, re.M)  # missing before 0.12.0b3
+        older = _appimage() and _age(version[1] if version else "") < _age(__version__)
+        if command and (older or not Path(command[1].replace("%%", "%")).exists()):
             install()
-        elif command and _picture().read_bytes() != ICON.read_bytes():
-            _picture().write_bytes(ICON.read_bytes())
     except OSError:
         pass  # not installed, or not ours to change
 
@@ -65,8 +75,9 @@ def install():
     entry.write_text(
         "[Desktop Entry]\nType=Application\nName=FM Radio\nGenericName=Radio\n"
         "Comment=Listen to FM radio with an RTL-SDR dongle\n"
-        f"Exec={_command()}\nIcon={APP_ID}\nCategories=AudioVideo;Audio;Tuner;\n"
-        f"StartupWMClass={APP_ID}\nTerminal=false\n",
+        f"Exec={_command()}\nIcon={picture.stem}\nCategories=AudioVideo;Audio;Tuner;\n"
+        f"StartupWMClass={APP_ID}\nTerminal=false\nX-FMRadio-Version={__version__}\n",
         encoding="utf-8",
     )
+    picture.with_name(f"{APP_ID}.svg").unlink(missing_ok=True)  # from earlier versions
     return entry

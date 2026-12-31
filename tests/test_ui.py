@@ -435,7 +435,7 @@ def test_launcher(tmp_path, monkeypatch):
     entry = launcher.install()
     assert entry == tmp_path / "applications/fmradio.desktop"
     assert 'Exec="/opt/my radio/100%%/fmradio"\n' in entry.read_text()
-    assert (tmp_path / "icons/hicolor/scalable/apps/fmradio.svg").read_bytes().startswith(b"<svg")
+    assert (tmp_path / "icons/hicolor/scalable/apps/fmradio-antenna.svg").read_bytes().startswith(b"<svg")
 
 
 def test_doubtful_call_letters_need_confirming(window):
@@ -476,7 +476,7 @@ def test_launcher_follows_the_appimage(tmp_path, monkeypatch):
     launcher.install()
     monkeypatch.setenv("APPIMAGE", str(new))
     launcher.repair()
-    assert f'Exec="{old}"' in entry.read_text()  # both copies exist: leave it alone
+    assert f'Exec="{old}"' in entry.read_text()  # both exist, and are the same version: leave it alone
     old.unlink()
     launcher.repair()
     assert f'Exec="{new}"' in entry.read_text()
@@ -627,17 +627,28 @@ def test_scanning_does_not_leave_the_keyboard_on_the_power_button(window):
     assert window.focusWidget() is window.centralWidget()
 
 
-def test_an_installed_launcher_gets_the_new_icon(tmp_path, monkeypatch):
+def test_opening_a_newer_appimage_takes_over_the_menu_entry(tmp_path, monkeypatch):
     from fmradio import launcher
 
-    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    monkeypatch.setenv("APPDIR", str(Path(launcher.__file__).parents[1]))
+    old, new = tmp_path / "old.AppImage", tmp_path / "new.AppImage"
+    old.touch()
+    new.touch()
+    entry = tmp_path / "share/applications/fmradio.desktop"
+    pictures = tmp_path / "share/icons/hicolor/scalable/apps"
+    pictures.mkdir(parents=True)
+    entry.parent.mkdir(parents=True)
+    (pictures / "fmradio.svg").write_text("the old radio")
+    entry.write_text(f'[Desktop Entry]\nExec="{old}"\nIcon=fmradio\n')  # as 0.11.0 wrote it
+    monkeypatch.setenv("APPIMAGE", str(new))
     launcher.repair()
-    assert not list(tmp_path.iterdir())  # nothing installed: leave it that way
-    monkeypatch.setattr("sys.argv", [str(tmp_path / "fmradio")])
-    (tmp_path / "fmradio").touch()
-    entry = launcher.install()
-    before = entry.read_text()
-    picture = tmp_path / "icons/hicolor/scalable/apps/fmradio.svg"
-    picture.write_text("old")
+    assert f'Exec="{new}"' in entry.read_text() and "Icon=fmradio-antenna\n" in entry.read_text()
+    assert [p.name for p in pictures.iterdir()] == ["fmradio-antenna.svg"]
+    monkeypatch.setenv("APPIMAGE", str(old))
+    monkeypatch.setattr(launcher, "__version__", "0.12.0b2")
     launcher.repair()
-    assert picture.read_bytes() == launcher.ICON.read_bytes() and entry.read_text() == before
+    assert f'Exec="{new}"' in entry.read_text()  # an older one doesn't take it back
+    monkeypatch.setattr(launcher, "__version__", "0.12.0")
+    launcher.repair()
+    assert f'Exec="{old}"' in entry.read_text()  # a release follows its betas
