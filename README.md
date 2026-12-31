@@ -103,7 +103,7 @@ still saves it from the start.
 
 Recording broadcasts for yourself is allowed in many countries, but sharing them generally isn't.
 
-![The settings window](docs/settings.png)
+<img src="docs/settings.png" alt="The settings window" width="474">
 
 ## Licence
 
