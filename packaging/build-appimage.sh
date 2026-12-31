@@ -50,6 +50,9 @@ git -c advice.detachedHead=false clone -q --depth 1 --branch "$RTLSDR_TAG" "$RTL
     -I"$work/src/libusb-1.0.27/libusb" librtlsdr.c tuner_e4k.c tuner_fc0012.c tuner_fc0013.c tuner_fc2580.c tuner_r82xx.c \
     "$app/usr/lib/libusb-1.0.so.0" -lpthread -Wl,-soname,librtlsdr.so.2 -Wl,-rpath,'$ORIGIN' -o "$app/usr/lib/librtlsdr.so.2")
 
+# The driver's licence, the GPL, asks for its source to be offered alongside.
+git -C src/rtl-sdr archive --prefix="librtlsdr-${RTLSDR_TAG#v}/" -o "$root/dist/librtlsdr-${RTLSDR_TAG#v}-source.tar.gz" HEAD
+
 echo "Trimming"
 "$py" "$root/packaging/trim.py" "$app"
 # The AppImage is read-only, so Python can't save compiled code later. Do it now, for a quick start.

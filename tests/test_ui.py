@@ -642,6 +642,7 @@ def test_opening_a_newer_appimage_takes_over_the_menu_entry(tmp_path, monkeypatc
     (pictures / "fmradio.svg").write_text("the old radio")
     entry.write_text(f'[Desktop Entry]\nExec="{old}"\nIcon=fmradio\n')  # as 0.11.0 wrote it
     monkeypatch.setenv("APPIMAGE", str(new))
+    monkeypatch.setattr(launcher, "__version__", "0.12.0b3")
     launcher.repair()
     assert f'Exec="{new}"' in entry.read_text() and "Icon=fmradio-antenna\n" in entry.read_text()
     assert [p.name for p in pictures.iterdir()] == ["fmradio-antenna.svg"]
