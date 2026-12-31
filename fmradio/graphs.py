@@ -153,7 +153,7 @@ class BandView(QWidget):
         for start, stop in zip(edges[::2], edges[1::2]):
             if stop - start > 1:
                 _curve(painter, x[start:stop], y[start:stop], base, self._theme.accent, top)
-        if known.mean() < 0.4:
+        if known.mean() < 0.4 and not self.stations:
             painter.setPen(QColor(self._theme.quiet))
             left = 0.3 if self.frequency > (self.region.low + self.region.high) / 2 else 0.7
             painter.drawText(QRectF(self._width() * left - 150, top, 300, base - top - 6), Qt.AlignmentFlag.AlignCenter,

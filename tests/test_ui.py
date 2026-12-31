@@ -435,7 +435,7 @@ def test_launcher(tmp_path, monkeypatch):
     entry = launcher.install()
     assert entry == tmp_path / "applications/fmradio.desktop"
     assert 'Exec="/opt/my radio/100%%/fmradio"\n' in entry.read_text()
-    assert (tmp_path / "icons/hicolor/scalable/apps/fmradio-antenna-3daee9.svg").read_bytes().startswith(b"<svg")
+    assert (tmp_path / "icons/hicolor/scalable/apps/fmradio-icon-3daee9.svg").read_bytes().startswith(b"<svg")
 
 
 def test_doubtful_call_letters_need_confirming(window):
@@ -644,8 +644,8 @@ def test_opening_a_newer_appimage_takes_over_the_menu_entry(tmp_path, monkeypatc
     monkeypatch.setenv("APPIMAGE", str(new))
     monkeypatch.setattr(launcher, "__version__", "0.12.0b3")
     launcher.repair()
-    assert f'Exec="{new}"' in entry.read_text() and "Icon=fmradio-antenna-3daee9\n" in entry.read_text()
-    assert [p.name for p in pictures.iterdir()] == ["fmradio-antenna-3daee9.svg"]
+    assert f'Exec="{new}"' in entry.read_text() and "Icon=fmradio-icon-3daee9\n" in entry.read_text()
+    assert [p.name for p in pictures.iterdir()] == ["fmradio-icon-3daee9.svg"]
     monkeypatch.setenv("APPIMAGE", str(old))
     monkeypatch.setattr(launcher, "__version__", "0.12.0b2")
     launcher.repair()
@@ -661,17 +661,33 @@ def test_the_icon_takes_the_desktops_accent_colour(window, tmp_path, monkeypatch
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
     entry = launcher.install()
     before = entry.read_text()
-    green = plasma.DARK | {"highlight": "#12a35b"}
+    green = plasma.DARK | {"highlight": "#12a35b", "highlighted": "#141618"}
     monkeypatch.setattr(plasma, "scheme", lambda: green)
     launcher.repair()
-    assert entry.read_text() == before.replace("antenna-3daee9", "antenna-12a35b")
+    assert entry.read_text() == before.replace("icon-3daee9", "icon-12a35b")
     (picture,) = (tmp_path / "share/icons/hicolor/scalable/apps").iterdir()
-    assert picture.name == "fmradio-antenna-12a35b.svg" and '"#12a35b"' in picture.read_text()
-    assert "#009014" not in picture.read_text()
+    assert picture.name == "fmradio-icon-12a35b.svg" and '"#12a35b"' in picture.read_text()
+    assert "#1b9b70" not in picture.read_text()
+    assert "#fcfcfc" in picture.read_text()  # though selected text here is dark
     window._redress()
     shown = QApplication.windowIcon().pixmap(96, 96).toImage().pixelColor(12, 11)
     assert shown.green() > shown.blue() > shown.red() and abs(shown.green() - 0xA3) < 8
     monkeypatch.setattr(launcher, "__version__", "0.11.0")
     monkeypatch.setattr(plasma, "scheme", lambda: plasma.DARK)
     launcher.repair()
-    assert "antenna-12a35b" in entry.read_text()  # an older copy leaves a newer one's entry alone
+    assert "icon-12a35b" in entry.read_text()  # an older copy leaves a newer one's entry alone
+
+
+def test_the_band_only_suggests_a_scan_before_the_first_one(window, monkeypatch):
+    from PySide6.QtGui import QPainter
+
+    said = []
+    draw = QPainter.drawText
+    monkeypatch.setattr(QPainter, "drawText", lambda self, *args: (said.append(args[-1]), draw(self, *args))[1])
+    window.dial.stations = []
+    window.dial.grab()
+    assert "Scan to see the whole band" in said
+    said.clear()
+    window.dial.stations = [98_100_000]
+    window.dial.grab()
+    assert said and "Scan to see the whole band" not in said

@@ -46,9 +46,11 @@ def picture():
     colours = plasma.scheme()
     accent = colours["highlight"]
     svg = ICON.read_text(encoding="utf-8")
-    for drawn, shade in (("#009014", 1), ("#006a0f", 0.74), ("#004b0a", 0.52)):
+    for drawn, shade in (("#1b9b70", 1), ("#147353", 0.74), ("#0e513a", 0.52)):
         svg = svg.replace(drawn, "#%02x%02x%02x" % tuple(round(int(accent[k : k + 2], 16) * shade) for k in (1, 3, 5)))
-    return svg.replace("#fcfcfc", colours["highlighted"]), accent
+    if not plasma.is_dark(accent):  # white wouldn't show up well
+        svg = svg.replace("#fcfcfc", colours["highlighted"])
+    return svg, accent
 
 
 def _install_picture():
@@ -56,10 +58,10 @@ def _install_picture():
     svg, accent = picture()
     folder = _share() / "icons/hicolor/scalable/apps"
     folder.mkdir(parents=True, exist_ok=True)
-    # Plasma remembers pictures by name, so one in another colour needs another name.
-    path = folder / f"fmradio-antenna-{accent[1:]}.svg"
+    # Plasma remembers pictures by name, so one that looks different needs another name.
+    path = folder / f"fmradio-icon-{accent[1:]}.svg"
     path.write_text(svg, encoding="utf-8")
-    for old in (folder / f"{APP_ID}.svg", *folder.glob("fmradio-antenna*.svg")):
+    for old in (folder / f"{APP_ID}.svg", *folder.glob("fmradio-antenna*.svg"), *folder.glob("fmradio-icon-*.svg")):
         if old != path:
             old.unlink(missing_ok=True)
     return path.stem
