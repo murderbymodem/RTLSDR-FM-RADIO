@@ -4,10 +4,13 @@ import time
 import numpy as np
 import pytest
 
+from fmradio.audio import RATE, Player
 from fmradio.config import Config
 from fmradio.radio import Radio
+from fmradio.record import Take, write_mp3
 from fmradio.rtlsdr import DeviceError
 from fmradio.sim import BAND, SimulatedDongle
+from fmradio.songs import Song
 
 STATIONS = [s.hz for s in BAND]
 
@@ -188,3 +191,37 @@ def test_dongle_that_keeps_tripping_is_reported(start, monkeypatch):
     h = start(tripping(*range(2, 100)), region="americas", frequency=98_100_000)
     h.radio.scan()
     assert "couldn't tune" in h.wait("failed")
+
+
+class Speakers:
+    """Stands in for the sound card, and remembers the loudest sample."""
+
+    loudest = 0.0
+
+    def write(self, data):
+        self.loudest = max(self.loudest, float(np.abs(np.frombuffer(data, "<f4")).max()))
+
+    def close(self):
+        pass
+
+
+def test_recordings_ignore_volume_and_mute(tmp_path):
+    heard, files = [], []
+    for volume, muted in ((1.0, False), (0.1, False), (1.0, True), (0.0, False)):
+        speakers = Speakers()
+        config = Config(region="americas", frequency=98_100_000)
+        radio = Radio(config, lambda *event: None, SimulatedDongle, lambda error: Player(error, lambda: speakers))
+        radio.set_volume(volume, muted)
+        radio.start()
+        try:
+            deadline = time.monotonic() + 20
+            while radio.history.position < 3 * RATE:
+                assert time.monotonic() < deadline
+                time.sleep(0.02)
+            take = Take(Song("A", "B"), None, "", radio.history, RATE, 3 * RATE, False)
+            files.append(write_mp3(take, tmp_path).read_bytes())
+        finally:
+            radio.stop()
+        heard.append(speakers.loudest)
+    assert heard[0] > 0.1 and 0 < heard[1] < 0.01 and heard[2] == heard[3] == 0
+    assert files[1] == files[2] == files[3] == files[0]

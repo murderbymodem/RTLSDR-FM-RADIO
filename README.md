@@ -11,7 +11,7 @@ RTL-SDR Blog V4 on KDE Plasma, and should work with other RTL-SDR dongles and Li
 - Song recording to MP3, starting from the beginning of the song even if you press record late
 - Station scan, seek and ten presets
 - Optional song recognition by sound, using Shazam
-- A window that scales up to fill a second monitor
+- A display that scales up with the window
 
 ## Install
 
@@ -28,7 +28,6 @@ Debian 12, Fedora 35 or anything more recent. It includes its own dongle driver.
 
 ### If the dongle isn't found
 
-- **Close other radio programs.** Only one, such as SDR++ or `rtl_fm`, can use the dongle at a time.
 - **"This user isn't allowed to open it"** means Linux needs a rule that gives you access. Your
   distribution's `rtl-sdr` package normally includes one. Install it, then replug the dongle.
 - **"The dongle stopped responding"**: try another USB port, without a hub or extension cable.
@@ -91,6 +90,7 @@ still saves it from the start.
 - Recordings go to `FM Radio` in your music folder. You can change this in Settings.
 - Complete songs go in that folder. Songs you tuned in to late, or left early, go in its `partial`
   subfolder.
+- Volume and mute don't affect recordings, so you can record in silence.
 - Stations announce songs a few seconds early or late, so a recording may include some talk or the
   edge of the next song. With Shazam, the start is much more precise.
 - The folder can be a network share. Browse to it, or paste its address from Dolphin, such as
@@ -100,21 +100,6 @@ still saves it from the start.
 Recording broadcasts for yourself is allowed in many countries, but sharing them generally isn't.
 
 ![The settings window](docs/settings.png)
-
-## Run from source
-
-You need Python 3.10 or newer and `librtlsdr`, which comes with `rtl_fm`.
-
-```bash
-git clone https://github.com/murderbymodem/RTLSDR-FM-RADIO.git
-cd RTLSDR-FM-RADIO
-python3 -m venv .venv
-.venv/bin/pip install -e '.[test]'
-.venv/bin/fmradio
-```
-
-Run the tests with `.venv/bin/python -m pytest`. They use a simulated dongle, so you don't need a
-real one. `packaging/build-appimage.sh` builds the AppImage into `dist`.
 
 ## Licence
 
