@@ -184,3 +184,13 @@ def test_a_later_partial_never_deletes_an_earlier_file(rec, tmp_path):
     second = write_mp3(rec.takes[1], tmp_path)
     assert first.exists() and second.exists() and first != second
     assert not list(tmp_path.glob("*.mp3"))
+
+
+def test_songs_are_filed_by_station(tmp_path):
+    history = filled(1)
+    for station, partial in (("98.1 SKY FM", False), ("98.1 SKY FM", True), ("94.9 AC/DC..", False)):
+        write_mp3(Take(A, None, "", history, 0, RATE, partial, station=station), tmp_path)
+    assert sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*.mp3")) == [
+        "94.9 AC_DC/Band - A.mp3", "98.1 SKY FM/Band - A.mp3", "partial/98.1 SKY FM/Band - A (partial).mp3",
+    ]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["94.9 AC_DC", "98.1 SKY FM", "partial"]

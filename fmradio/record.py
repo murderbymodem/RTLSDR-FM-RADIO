@@ -89,6 +89,7 @@ class Take:
     partial: bool
     earlier: "Take | None" = None  # part of this same broadcast, saved when recording was paused
     path: Path | None = None  # where it was saved
+    station: str = ""  # names the subfolder to file it under
 
 
 @dataclass
@@ -223,22 +224,27 @@ def id3(song, art, comment):
     return b"ID3\x03\0\0" + bytes(size >> shift & 0x7F for shift in (21, 14, 7, 0)) + frames
 
 
-def _file_name(take):
-    name = f"{take.song.artist} - {take.song.title}{' (partial)' if take.partial else ''}"
+def _safe(name):
+    """This name without anything that file systems, including Windows servers, don't allow."""
     name = re.sub(r'[\x00-\x1f/\\:*?"<>|]+', "_", name).strip(" .")
     while len(name.encode()) > 200:
         name = name[:-1]
-    return name or "Recording"
+    return name
+
+
+def _file_name(take):
+    return _safe(f"{take.song.artist} - {take.song.title}{' (partial)' if take.partial else ''}") or "Recording"
 
 
 def write_mp3(take, folder):
     """Encode one take and return its path. Raises OSError if it can't be written.
 
-    It is written in the "partial" subfolder, and moved up to `folder` only if it's a complete song.
+    It is written in the "partial" subfolder. A complete song then moves to its station's folder,
+    and an incomplete one to its station's folder within "partial".
     """
     workshop = Path(folder) / PARTIAL
     workshop.mkdir(parents=True, exist_ok=True)
-    folder = workshop if take.partial else Path(folder)
+    folder = (workshop if take.partial else Path(folder)) / _safe(take.station)
     encoder = lameenc.Encoder()
     encoder.silence()
     encoder.set_in_sample_rate(RATE)
@@ -256,6 +262,7 @@ def write_mp3(take, folder):
             file.write(id3(take.song, take.art, take.source) + b"".join(pieces))
             file.flush()
             os.fsync(file.fileno())  # network folders report problems only now
+        folder.mkdir(exist_ok=True)
         for n in range(1, 1000):
             path = folder / f"{_file_name(take)}{f' ({n})' if n > 1 else ''}.mp3"
             if not path.exists():

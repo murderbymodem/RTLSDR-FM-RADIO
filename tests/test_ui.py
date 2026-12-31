@@ -351,12 +351,12 @@ def test_records_songs_named_by_the_station(window, tmp_path, monkeypatch):
     station_says("Band - Song Two")
     station_says("Band - Song Three")
     window.recorder.tick()
-    wait(lambda: saved(tmp_path) == ["Band - Song Two.mp3"])
+    wait(lambda: saved(tmp_path) == ["98.1 WAAA/Band - Song Two.mp3"])
     wait(lambda: window.text.text() == "Saved Band - Song Two.mp3")
     # 180 s on air plus 5 s either side, at 192 kbit/s
-    assert (tmp_path / "rec" / "Band - Song Two.mp3").stat().st_size == pytest.approx(190 * 24_000, rel=0.01)
+    assert (tmp_path / "rec" / "98.1 WAAA" / "Band - Song Two.mp3").stat().st_size == pytest.approx(190 * 24_000, rel=0.01)
     window.step(1)
-    wait(lambda: "partial/Band - Song Three (partial).mp3" in saved(tmp_path))
+    wait(lambda: "partial/98.1 WAAA/Band - Song Three (partial).mp3" in saved(tmp_path))
 
 
 def test_shazam_places_the_start_of_a_recording(window, ear, tmp_path):
@@ -373,8 +373,8 @@ def test_shazam_places_the_start_of_a_recording(window, ear, tmp_path):
     ear.listen()
     window.radio.play(10)
     window.recorder.tick()
-    wait(lambda: saved(tmp_path) == ["Beyoncé - Halo.mp3"])
-    assert (tmp_path / "rec" / "Beyoncé - Halo.mp3").stat().st_size == pytest.approx(96 * 24_000, rel=0.01)
+    wait(lambda: saved(tmp_path) == ["98.1 FM/Beyoncé - Halo.mp3"])
+    assert (tmp_path / "rec" / "98.1 FM" / "Beyoncé - Halo.mp3").stat().st_size == pytest.approx(96 * 24_000, rel=0.01)
 
 
 def test_unreachable_folder_falls_back_to_the_default(window, tmp_path, monkeypatch):
@@ -390,7 +390,7 @@ def test_unreachable_folder_falls_back_to_the_default(window, tmp_path, monkeypa
     window.recorder.heard(Song("A", "B"), None, "x")
     window.toggle_record()
     wait(lambda: "instead" in window.text.text())
-    assert saved(tmp_path) == ["partial/B - A (partial).mp3"]
+    assert saved(tmp_path) == ["partial/98.1 FM/B - A (partial).mp3"]
 
 
 def test_settings_checks_the_recordings_folder(window, tmp_path):
@@ -431,7 +431,7 @@ def test_closing_the_window_saves_the_song_in_progress(window, tmp_path):
     window.radio.play(30)
     window.recorder.heard(Song("A", "B"), None, "x")
     window.close()
-    assert saved(tmp_path) == ["partial/B - A (partial).mp3"]
+    assert saved(tmp_path) == ["partial/98.1 FM/B - A (partial).mp3"]
 
 
 def test_title_bar_replaces_the_desktops_frame(window):
@@ -568,3 +568,15 @@ def test_station_name_is_shown_once(window):
     window._song = Song("Halo", "Beyoncé")
     window._refresh()
     assert window.station.text() == "SKY FM  ·  Top 40"
+
+
+def test_a_song_cut_off_by_retuning_is_filed_under_the_station_it_came_from(window, tmp_path):
+    window.config.recordings = str(tmp_path / "rec")
+    window.radio.emit("tuned", 98_100_000)
+    window.radio.emit("rds", RdsInfo(pi=0x54A8))
+    window.toggle_record()
+    window.radio.play(30)
+    window.recorder.heard(Song("A", "B"), None, "x")
+    window.radio.emit("tuned", 94_900_000)
+    wait(lambda: saved(tmp_path) == ["partial/98.1 WAAA/B - A (partial).mp3"])
+    wait(lambda: window.text.text() == "Saved in partial: B - A (partial).mp3")

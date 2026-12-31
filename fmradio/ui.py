@@ -1308,6 +1308,8 @@ class Window(OwnFrame, QMainWindow):
         self._refresh_message()
 
     def _save_take(self, take):
+        # By now the station has had the longest time to name itself.
+        take.station = f"{mhz(self.config.frequency)} {self._station_name() or 'FM'}"
         job = _Save(take, recordings_folder(self.config))
         self._saves.add(job)
         job.signals.done.connect(lambda path, problem: self._on_saved(job, path, problem))
@@ -1318,7 +1320,7 @@ class Window(OwnFrame, QMainWindow):
         if path and problem:
             self._show_note(f"Couldn't use your recordings folder ({problem}). Saved in {path.parent} instead.")
         else:
-            self._show_note(f"Saved {'in partial: ' if path.parent.name == PARTIAL else ''}{path.name}" if path else f"Couldn't save the recording: {problem}")
+            self._show_note(f"Saved {'in partial: ' if path.parent.parent.name == PARTIAL else ''}{path.name}" if path else f"Couldn't save the recording: {problem}")
 
     def _show_note(self, note):
         self._note = note
@@ -1398,8 +1400,8 @@ class Window(OwnFrame, QMainWindow):
             self._gains = value
         elif name == "tuned":
             self._show_frequency(value)
+            self._forget_station()  # first, as it may save a song from the previous frequency
             self.config.frequency = value
-            self._forget_station()
             self.recorder.tune(self.radio.history)
             self._refresh()
         elif name == "status":

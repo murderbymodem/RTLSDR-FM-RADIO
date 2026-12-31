@@ -88,8 +88,8 @@ album and cover. The last ten minutes are always in memory, so pressing it partw
 still saves it from the start.
 
 - Recordings go to `FM Radio` in your music folder. You can change this in Settings.
-- Complete songs go in that folder. Songs you tuned in to late, or left early, go in its `partial`
-  subfolder.
+- Each station gets its own subfolder, such as `98.1 SKY FM`, or `98.1 FM` if it doesn't send a name.
+- Songs you tuned in to late, or left early, go in the `partial` subfolder, also sorted by station.
 - Volume and mute don't affect recordings, so you can record in silence.
 - Stations announce songs a few seconds early or late, so a recording may include some talk or the
   edge of the next song. With Shazam, the start is much more precise.
