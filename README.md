@@ -54,8 +54,6 @@ Settings.
 
 To look around without a dongle, start it with `--demo` for four simulated stations.
 
-![A station that isn't sending song information](docs/station.png)
-
 ## How it works
 
 ```
@@ -102,8 +100,6 @@ still saves it from the start.
   are saved in your music folder instead.
 
 Recording broadcasts for yourself is allowed in many countries, but sharing them generally isn't.
-
-<img src="docs/settings.png" alt="The settings window" width="474">
 
 ## Licence
 
