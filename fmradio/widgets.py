@@ -5,8 +5,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetrics, QIcon, QPa
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
 
-from . import plasma
-from .launcher import ICON
+from . import launcher, plasma
 
 # What Plasma's icon themes call the same things.
 _NAMES = {
@@ -30,6 +29,15 @@ _ICONS = {
 }
 
 
+def _drawn(svg):
+    pixmap = QPixmap(96, 96)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    QSvgRenderer(QByteArray(svg.encode())).render(painter)
+    painter.end()
+    return pixmap
+
+
 def icon(name, theme):
     """The desktop's icon for something, or our own."""
     result = QIcon()
@@ -43,12 +51,7 @@ def icon(name, theme):
                 f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" color="{shade}" stroke="{shade}" '
                 f'stroke-width="1.4">{_ICONS[name]}</svg>'
             )
-        pixmap = QPixmap(96, 96)
-        pixmap.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(pixmap)
-        QSvgRenderer(QByteArray(svg.encode())).render(painter)
-        painter.end()
-        result.addPixmap(pixmap, mode)
+        result.addPixmap(_drawn(svg), mode)
     return result
 
 
@@ -66,7 +69,7 @@ def sized_font(widget, size, weight=QFont.Weight.Normal):
 def dress(app, theme):
     """Give the whole program the desktop's colours and font. (KDE's own style can't be bundled, so we imitate it.)"""
     app.setStyle("Fusion")
-    app.setWindowIcon(QIcon(str(ICON)))
+    app.setWindowIcon(QIcon(_drawn(launcher.picture()[0])))
     font = QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont)
     if plasma.font():
         font.setFamily(plasma.font())

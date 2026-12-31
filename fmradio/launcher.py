@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import __version__
+from . import __version__, plasma
 
 APP_ID = "fmradio"
 ICON = Path(__file__).with_name("icon.svg")
@@ -41,9 +41,28 @@ def _entry():
     return _share() / f"applications/{APP_ID}.desktop"
 
 
-def _picture():
-    # Not simply "fmradio", as it was once: Plasma remembers pictures by name, and would go on showing the old one.
-    return _share() / "icons/hicolor/scalable/apps/fmradio-antenna.svg"
+def picture():
+    """The app's icon as SVG text, in the desktop's accent colour like the rest of the app, and that colour."""
+    colours = plasma.scheme()
+    accent = colours["highlight"]
+    svg = ICON.read_text(encoding="utf-8")
+    for drawn, shade in (("#009014", 1), ("#006a0f", 0.74), ("#004b0a", 0.52)):
+        svg = svg.replace(drawn, "#%02x%02x%02x" % tuple(round(int(accent[k : k + 2], 16) * shade) for k in (1, 3, 5)))
+    return svg.replace("#fcfcfc", colours["highlighted"]), accent
+
+
+def _install_picture():
+    """Save the icon for the menu, and return its name."""
+    svg, accent = picture()
+    folder = _share() / "icons/hicolor/scalable/apps"
+    folder.mkdir(parents=True, exist_ok=True)
+    # Plasma remembers pictures by name, so one in another colour needs another name.
+    path = folder / f"fmradio-antenna-{accent[1:]}.svg"
+    path.write_text(svg, encoding="utf-8")
+    for old in (folder / f"{APP_ID}.svg", *folder.glob("fmradio-antenna*.svg")):
+        if old != path:
+            old.unlink(missing_ok=True)
+    return path.stem
 
 
 def _age(version):
@@ -53,31 +72,35 @@ def _age(version):
 
 
 def repair():
-    """Point an installed launcher here if it starts an older AppImage than this, or something since deleted."""
+    """Keep an installed launcher current.
+
+    It is pointed here if it starts an older AppImage than this, or something since deleted. Its icon follows the
+    desktop's accent colour.
+    """
     try:
         entry = _entry().read_text(encoding="utf-8")
         command = re.search(r'^Exec="([^"]*)"', entry, re.M)
         version = re.search(r"^X-FMRadio-Version=(.*)$", entry, re.M)  # missing before 0.12.0b3
-        older = _appimage() and _age(version[1] if version else "") < _age(__version__)
+        age = _age(version[1] if version else "")
+        older = _appimage() and age < _age(__version__)
         if command and (older or not Path(command[1].replace("%%", "%")).exists()):
             install()
+        elif command and age <= _age(__version__) and f"-{picture()[1][1:]}\n" not in entry:
+            _entry().write_text(re.sub(r"^Icon=.*$", f"Icon={_install_picture()}", entry, flags=re.M), encoding="utf-8")
     except OSError:
         pass  # not installed, or not ours to change
 
 
 def install():
     """Write the launcher and icon for this user, and return the launcher's path."""
-    picture = _picture()
     entry = _entry()
-    for path in (picture, entry):
-        path.parent.mkdir(parents=True, exist_ok=True)
-    picture.write_bytes(ICON.read_bytes())
+    entry.parent.mkdir(parents=True, exist_ok=True)
+    name = _install_picture()
     entry.write_text(
         "[Desktop Entry]\nType=Application\nName=FM Radio\nGenericName=Radio\n"
         "Comment=Listen to FM radio with an RTL-SDR dongle\n"
-        f"Exec={_command()}\nIcon={picture.stem}\nCategories=AudioVideo;Audio;Tuner;\n"
+        f"Exec={_command()}\nIcon={name}\nCategories=AudioVideo;Audio;Tuner;\n"
         f"StartupWMClass={APP_ID}\nTerminal=false\nX-FMRadio-Version={__version__}\n",
         encoding="utf-8",
     )
-    picture.with_name(f"{APP_ID}.svg").unlink(missing_ok=True)  # from earlier versions
     return entry

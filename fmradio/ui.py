@@ -350,6 +350,7 @@ class Window(QMainWindow):
     def _on_desktop_changed(self):
         self._watch_desktop()  # the file was probably replaced by a new one
         if QApplication.activeModalWidget() is None and theme_for(self.config) != self.theme:
+            launcher.repair()
             self._redress()
 
     def _redress(self):
